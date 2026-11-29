@@ -15,18 +15,36 @@ class Actions(Enum):
 class GridWorldEnv(gym.Env):
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 4}
 
-    def __init__(self, render_mode=None, size=11):
-        self.size = size  # The size of the square grid
+    def __init__(self, render_mode=None, size=9):
+        self.size = 9  # The size of the square grid
         self.window_size = 512  # The size of the PyGame window
+        self.max_steps = 200
+        
+        # Fixes Positions of the Target, the door and the Switch.
+        self._target_location = np.array([8, 0])
+        self._switch_location = np.array([0, 0])
+        self._door_location = np.array([4, 4])
+
+        # Wall positions
+        self._wall_locations = [
+            # Central wall
+            (4, 0), (4, 1), (4, 2), (4, 3),
+            (4, 5), (4, 6), (4, 7), (4, 8),
+
+            # Obstacles on the left
+            (2, 0), (2, 1), (2, 3),
+            (1, 4), (3, 5), (2, 6), (1, 7),
+
+            # Obstacles on the right
+            (6, 1), (6, 2), (6, 3), (7, 3),
+            (7, 5), (6, 6), (8, 7),
+        ]
 
         # Observations are dictionaries with the agent's and the target's location.
         # Each location is encoded as an element of {0, ..., `size`}^2,
         # i.e. MultiDiscrete([size, size]).
-        self.observation_space = spaces.Dict(
-            {
-                "agent": spaces.Box(0, size - 1, shape=(2,), dtype=int),
-                "target": spaces.Box(0, size - 1, shape=(2,), dtype=int),
-            }
+        self.observation_space = spaces.MultiDiscrete(
+            [9, 9, 2, self.max_steps + 1]
         )
 
         # We have 4 actions, corresponding to "right", "up", "left", "down", "right"
@@ -58,7 +76,12 @@ class GridWorldEnv(gym.Env):
         self.clock = None
 
     def _get_obs(self):
-        return {"agent": self._agent_location, "target": self._target_location}
+        return np.array([
+            self._agent_location[0],
+            self._agent_location[1],
+            int(self._switch_activated),
+            self._remaining_steps
+        ], dtype=np.int64)
 
     def _get_info(self):
         return {}
@@ -67,16 +90,14 @@ class GridWorldEnv(gym.Env):
         # We need the following line to seed self.np_random
         super().reset(seed=seed)
 
-        # Choose the agent's location uniformly at random
-        self._agent_location = self.np_random.integers(0, self.size, size=2, dtype=int)
+        # Agent starts at the bottom-left corner
+        self._agent_location = np.array([0, 8])
 
-        # We will sample the target's location randomly until it does not
-        # coincide with the agent's location
-        self._target_location = self._agent_location
-        while np.array_equal(self._target_location, self._agent_location):
-            self._target_location = self.np_random.integers(
-                0, self.size, size=2, dtype=int
-            )
+        # Switch is initially not activated
+        self._switch_activated = False
+
+        #sorgt dafür, dass der Agent zu Beginn jeder neuen Episode wieder die volle Anzahl an Schritten zur Verfügung hat.
+        self._remaining_steps = self.max_steps
 
         observation = self._get_obs()
         info = self._get_info()
