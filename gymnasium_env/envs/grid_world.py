@@ -182,6 +182,47 @@ class GridWorldEnv(gym.Env):
             self.window_size / self.size
         )  # The size of a single grid square in pixels
 
+        # Draw the walls
+        for wall in self._wall_locations:
+            pygame.draw.rect(
+                canvas,
+                (80, 80, 80),
+                pygame.Rect(
+                    pix_square_size * np.array(wall),
+                    (pix_square_size, pix_square_size),
+                ),
+            )
+
+        # Draw the switch
+        if self._switch_activated:
+            switch_color = (0, 180, 0)
+        else:
+            switch_color = (255, 215, 0)
+
+        pygame.draw.rect(
+            canvas,
+            switch_color,
+            pygame.Rect(
+                pix_square_size * self._switch_location,
+                (pix_square_size, pix_square_size),
+            ),
+        )
+
+        # Draw the door
+        if self._switch_activated:
+            door_color = (0, 180, 0)
+        else:
+            door_color = (139, 69, 19)
+
+        pygame.draw.rect(
+            canvas,
+            door_color,
+            pygame.Rect(
+                pix_square_size * self._door_location,
+                (pix_square_size, pix_square_size),
+            ),
+        )
+
         # First we draw the target
         pygame.draw.rect(
             canvas,
