@@ -21,8 +21,8 @@ class GridWorldEnv(gym.Env):
         self.max_steps = 200
         
         # Fixes Positions of the Target, the door and the Switch.
-        self._target_location = np.array([8, 0])
-        self._switch_location = np.array([0, 0])
+        self._target_location = np.array([7, 2])
+        self._switch_location = np.array([1, 0])
         self._door_location = np.array([4, 4])
 
         # Wall positions
@@ -57,9 +57,9 @@ class GridWorldEnv(gym.Env):
         """
         self._action_to_direction = {
             Actions.right.value: np.array([1, 0]),
-            Actions.up.value: np.array([0, 1]),
+            Actions.up.value: np.array([0, -1]),
             Actions.left.value: np.array([-1, 0]),
-            Actions.down.value: np.array([0, -1]),
+            Actions.down.value: np.array([0, 1]),
         }
 
         assert render_mode is None or render_mode in self.metadata["render_modes"]
@@ -108,22 +108,61 @@ class GridWorldEnv(gym.Env):
         return observation, info
 
     def step(self, action):
-        # Map the action (element of {0,1,2,3}) to the direction we walk in
+        # Determine the direction of the selected action
         direction = self._action_to_direction[action]
-        # We use `np.clip` to make sure we don't leave the grid
-        self._agent_location = np.clip(
-            self._agent_location + direction, 0, self.size - 1
+
+        # Calculate the proposed new position
+        new_location = self._agent_location + direction
+
+        # Check whether the new position is inside the grid
+        inside_grid = (
+            0 <= new_location[0] < self.size
+            and 0 <= new_location[1] < self.size
         )
-        # An episode is done iff the agent has reached the target
-        terminated = np.array_equal(self._agent_location, self._target_location)
-        reward = 1 if terminated else 0  # Binary sparse rewards
+
+        if inside_grid:
+            position = tuple(new_location)
+
+            # Check whether the new position is a wall
+            is_wall = position in self._wall_locations
+
+            # Check whether the door is closed
+            is_closed_door = (
+                np.array_equal(new_location, self._door_location)
+                and not self._switch_activated
+            )
+
+            # Move only if the position is accessible
+            if not is_wall and not is_closed_door:
+                self._agent_location = new_location
+
+        # Activate the switch when the agent reaches it
+        if np.array_equal(self._agent_location, self._switch_location):
+            self._switch_activated = True
+
+        # Reduce the remaining number of steps
+        self._remaining_steps -= 1
+
+        # Check whether the goal has been reached
+        terminated = np.array_equal(
+            self._agent_location, self._target_location
+        )
+
+        # Check whether the time limit has been reached
+        truncated = self._remaining_steps == 0 and not terminated
+
+        # Sparse reward: +1 for reaching the goal, otherwise 0
+        reward = 1 if terminated else 0
+
+        # Get the new observation and additional information
         observation = self._get_obs()
         info = self._get_info()
 
+        # Render the environment if requested
         if self.render_mode == "human":
             self._render_frame()
 
-        return observation, reward, terminated, False, info
+        return observation, reward, terminated, truncated, info 
 
     def render(self):
         if self.render_mode == "rgb_array":
