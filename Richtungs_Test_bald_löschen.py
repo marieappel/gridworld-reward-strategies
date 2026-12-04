@@ -13,7 +13,7 @@ print("Startposition:", observation[:2])
 time.sleep(2)
 
 # Execute action 1 (= up)
-observation, reward, terminated, truncated, info = env.step(1)
+observation, reward, terminated, truncated, info = env.step(3)
 
 # Show the new position
 print("Position nach Aktion 'up':", observation[:2])
