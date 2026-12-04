@@ -120,11 +120,12 @@ class GridWorldEnv(gym.Env):
         return observation, info
 
     def step(self, action):
-        # Potential before the action
-        old_potential = self._potential(
-            self._switch_activated,
-            False
-        )
+        # Calculate the old potential only for PBRS
+        if self.reward_mode == "pbrs":
+            old_potential = self._potential(
+                self._switch_activated,
+                False
+            )
 
         # Determine the direction of the selected action
         direction = self._action_to_direction[action]
