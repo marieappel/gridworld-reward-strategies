@@ -15,10 +15,17 @@ class Actions(Enum):
 class GridWorldEnv(gym.Env):
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 4}
 
-    def __init__(self, render_mode=None, size=9):
+    def __init__(self, render_mode=None, size=9,reward_mode="sparse"):
         self.size = 9  # The size of the square grid
         self.window_size = 512  # The size of the PyGame window
         self.max_steps = 200
+
+        # Select the reward function
+        if reward_mode not in ("sparse", "pbrs"):
+            raise ValueError("reward_mode must be 'sparse' or 'pbrs'")
+
+        self.reward_mode = reward_mode
+        self.gamma = 0.99
         
         # Fixes Positions of the Target, the door and the Switch.
         self._target_location = np.array([7, 2])
@@ -86,6 +93,11 @@ class GridWorldEnv(gym.Env):
     def _get_info(self):
         return {}
 
+    def _potential(self, switch_activated, episode_ended):
+        if switch_activated and not episode_ended:
+            return 0.5
+        return 0.0
+
     def reset(self, seed=None, options=None):
         # We need the following line to seed self.np_random
         super().reset(seed=seed)
@@ -108,6 +120,12 @@ class GridWorldEnv(gym.Env):
         return observation, info
 
     def step(self, action):
+        # Potential before the action
+        old_potential = self._potential(
+            self._switch_activated,
+            False
+        )
+
         # Determine the direction of the selected action
         direction = self._action_to_direction[action]
 
@@ -151,8 +169,21 @@ class GridWorldEnv(gym.Env):
         # Check whether the time limit has been reached
         truncated = self._remaining_steps == 0 and not terminated
 
-        # Sparse reward: +1 for reaching the goal, otherwise 0
+        # Original Sparse reward: +1 for reaching the goal, otherwise 0
         reward = 1 if terminated else 0
+
+        # Add potential-based reward shaping
+        if self.reward_mode == "pbrs":
+            new_potential = self._potential(
+                self._switch_activated,
+                terminated or truncated
+            )
+
+            shaping_reward = (
+                self.gamma * new_potential - old_potential
+            )
+
+            reward += shaping_reward
 
         # Get the new observation and additional information
         observation = self._get_obs()
