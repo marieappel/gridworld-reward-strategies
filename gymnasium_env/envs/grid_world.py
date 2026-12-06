@@ -163,21 +163,24 @@ class GridWorldEnv(gym.Env):
         self._remaining_steps -= 1
 
         # Check whether the goal has been reached
-        terminated = np.array_equal(
+        goal_reached = np.array_equal(
             self._agent_location, self._target_location
         )
 
-        # Check whether the time limit has been reached
-        truncated = self._remaining_steps == 0 and not terminated
+        # End the episode if the goal is reached or the 200 steps are used up
+        terminated = goal_reached or self._remaining_steps == 0
 
-        # Original Sparse reward: +1 for reaching the goal, otherwise 0
-        reward = 1 if terminated else 0
+        # No external time limit is used
+        truncated = False
+
+        # Original Sparse reward: +1 only for reaching the goal
+        reward = 1 if goal_reached else 0
 
         # Add potential-based reward shaping
         if self.reward_mode == "pbrs":
             new_potential = self._potential(
                 self._switch_activated,
-                terminated or truncated
+                terminated
             )
 
             shaping_reward = (
