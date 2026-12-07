@@ -193,6 +193,9 @@ class GridWorldEnv(gym.Env):
         observation = self._get_obs()
         info = self._get_info()
 
+        # Record whether the agent reached the goal
+        info["is_success"] = bool(goal_reached)
+
         # Render the environment if requested
         if self.render_mode == "human":
             self._render_frame()
