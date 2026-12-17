@@ -270,13 +270,40 @@ class GridWorldEnv(gym.Env):
                 (pix_square_size, pix_square_size),
             ),
         )
-        # Now we draw the agent
-        pygame.draw.circle(
-            canvas,
-            (0, 0, 255),
-            (self._agent_location + 0.5) * pix_square_size,
-            pix_square_size / 3,
+        # Agent als Roboter
+        center = ((self._agent_location + 0.5) * pix_square_size).astype(int)
+        x, y = center
+
+        # Roboterkopf
+        pygame.draw.rect(
+            canvas, (80, 190, 255),
+            pygame.Rect(x - 19, y - 16, 38, 34),
+            border_radius=8
         )
+
+        # Dunkles Visier
+        pygame.draw.rect(
+            canvas, (30, 45, 65),
+            pygame.Rect(x - 15, y - 10, 30, 19),
+            border_radius=5
+        )
+
+        # Leuchtende Augen
+        pygame.draw.circle(canvas, (0, 255, 255), (x - 7, y - 1), 4)
+        pygame.draw.circle(canvas, (0, 255, 255), (x + 7, y - 1), 4)
+
+        # Mund
+        pygame.draw.line(
+            canvas, (30, 45, 65),
+            (x - 6, y + 13), (x + 6, y + 13), 2
+        )
+
+        # Antenne
+        pygame.draw.line(
+            canvas, (180, 220, 240),
+            (x, y - 16), (x, y - 23), 2
+        )
+        pygame.draw.circle(canvas, (255, 210, 60), (x, y - 23), 3)
 
         # Finally, add some gridlines
         for x in range(self.size + 1):
