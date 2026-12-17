@@ -262,14 +262,36 @@ class GridWorldEnv(gym.Env):
         )
 
         # First we draw the target
-        pygame.draw.rect(
-            canvas,
-            (255, 0, 0),
-            pygame.Rect(
-                pix_square_size * self._target_location,
-                (pix_square_size, pix_square_size),
-            ),
-        )
+        # Zielposition
+        x, y = (self._target_location * pix_square_size).astype(int)
+        s = int(pix_square_size)
+
+        # Dunkle Zielplattform
+        pygame.draw.rect(canvas, (30, 100, 70),
+                        (x + 5, y + 5, s - 10, s - 10),
+                        border_radius=8)
+
+        # Leuchtender grüner Rahmen
+        pygame.draw.rect(canvas, (0, 255, 140),
+                        (x + 5, y + 5, s - 10, s - 10),
+                        width=3, border_radius=8)
+
+        # Zielflagge
+        mitte_x = x + s // 2
+        mitte_y = y + s // 2
+
+        # Fahnenmast
+        pygame.draw.line(canvas, (255, 230, 80),
+                        (mitte_x - 10, mitte_y - 18),
+                        (mitte_x - 10, mitte_y + 18), 3)
+
+        # Fahne
+        pygame.draw.polygon(canvas, (255, 230, 80), [
+            (mitte_x - 10, mitte_y - 18),
+            (mitte_x + 14, mitte_y - 10),
+            (mitte_x - 10, mitte_y - 2)
+        ])
+
         # Agent als Roboter
         center = ((self._agent_location + 0.5) * pix_square_size).astype(int)
         x, y = center
