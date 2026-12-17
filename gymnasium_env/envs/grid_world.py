@@ -215,7 +215,7 @@ class GridWorldEnv(gym.Env):
             self.clock = pygame.time.Clock()
 
         canvas = pygame.Surface((self.window_size, self.window_size))
-        canvas.fill((255, 255, 255))
+        canvas.fill((45, 45, 50))  # Fill the canvas with a dark background color
         pix_square_size = (
             self.window_size / self.size
         )  # The size of a single grid square in pixels
