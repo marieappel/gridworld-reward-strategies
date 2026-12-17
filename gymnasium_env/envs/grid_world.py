@@ -231,20 +231,26 @@ class GridWorldEnv(gym.Env):
                 ),
             )
 
-        # Draw the switch
-        if self._switch_activated:
-            switch_color = (0, 180, 0)
-        else:
-            switch_color = (255, 215, 0)
 
-        pygame.draw.rect(
-            canvas,
-            switch_color,
-            pygame.Rect(
-                pix_square_size * self._switch_location,
-                (pix_square_size, pix_square_size),
-            ),
-        )
+        # Draw switch
+        x, y = (self._switch_location * pix_square_size).astype(int)
+        s = int(pix_square_size)
+
+        # Dunkles Bedienfeld
+        pygame.draw.rect(canvas, (50, 60, 75),
+                        (x + 6, y + 6, s - 12, s - 12),
+                        border_radius=8)
+
+        # Metallischer Rahmen
+        pygame.draw.rect(canvas, (160, 175, 190),
+                        (x + 6, y + 6, s - 12, s - 12),
+                        width=3, border_radius=8)
+
+        # Schalterknopf
+        farbe = (0, 230, 120) if self._switch_activated else (255, 200, 0)
+
+        pygame.draw.circle(canvas, farbe,
+                        (x + s // 2, y + s // 2), int(s * 0.22))
 
         # Draw the door
         if self._switch_activated:
