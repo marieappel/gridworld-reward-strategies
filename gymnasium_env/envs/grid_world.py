@@ -252,20 +252,45 @@ class GridWorldEnv(gym.Env):
         pygame.draw.circle(canvas, farbe,
                         (x + s // 2, y + s // 2), int(s * 0.22))
 
-        # Draw the door
-        if self._switch_activated:
-            door_color = (0, 180, 0)
-        else:
-            door_color = (139, 69, 19)
+        # Draw door
+        x, y = (self._door_location * pix_square_size).astype(int)
+        s = int(pix_square_size)
 
-        pygame.draw.rect(
-            canvas,
-            door_color,
-            pygame.Rect(
-                pix_square_size * self._door_location,
-                (pix_square_size, pix_square_size),
-            ),
-        )
+        # Silberner Türrahmen
+        pygame.draw.rect(canvas, (160, 175, 190),
+                        (x + 3, y + 3, s - 6, s - 6),
+                        border_radius=5)
+
+        if not self._switch_activated:
+            # Geschlossene braune Tür
+            pygame.draw.rect(canvas, (120, 70, 40),
+                            (x + 8, y + 8, s - 16, s - 16))
+
+            # Türspalt in der Mitte
+            pygame.draw.line(canvas, (180, 140, 110),
+                            (x + s // 2, y + 8),
+                            (x + s // 2, y + s - 8), 2)
+
+            # Zwei horizontale Türgriffe
+            pygame.draw.line(canvas, (180, 140, 110),
+                            (x + 12, y + s // 2),
+                            (x + 22, y + s // 2), 3)
+
+            pygame.draw.line(canvas, (180, 140, 110),
+                            (x + s - 22, y + s // 2),
+                            (x + s - 12, y + s // 2), 3)
+
+        else:
+            # Offene Tür: dunkler Durchgang
+            pygame.draw.rect(canvas, (45, 45, 50),
+                            (x + 8, y + 8, s - 16, s - 16))
+
+            # Geöffnete Türflügel an den Seiten
+            pygame.draw.rect(canvas, (120, 70, 40),
+                            (x + 8, y + 8, 4, s - 16))
+
+            pygame.draw.rect(canvas, (120, 70, 40),
+                            (x + s - 12, y + 8, 4, s - 16))
 
         # First we draw the target
         # Zielposition
