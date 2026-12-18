@@ -17,7 +17,7 @@ class GridWorldEnv(gym.Env):
 
     def __init__(self, render_mode=None,reward_mode="sparse"):
         self.size = 15  # The size of the square grid
-        self.window_size = 660  # The size of the PyGame window
+        self.window_size = 700  # The size of the PyGame window
         self.max_steps = 300
 
         # Select the reward function
@@ -249,7 +249,7 @@ class GridWorldEnv(gym.Env):
         for wall in self._wall_locations:
             pygame.draw.rect(
                 canvas,
-                (80, 80, 80),
+                (110, 110, 110),
                 pygame.Rect(
                     pix_square_size * np.array(wall),
                     (pix_square_size, pix_square_size),
@@ -338,50 +338,53 @@ class GridWorldEnv(gym.Env):
 
         # Fahnenmast
         pygame.draw.line(canvas, (255, 230, 80),
-                        (mitte_x - 10, mitte_y - 18),
-                        (mitte_x - 10, mitte_y + 18), 3)
+                        (mitte_x - 6, mitte_y - 12),
+                        (mitte_x - 6, mitte_y + 12), 2)
 
         # Fahne
         pygame.draw.polygon(canvas, (255, 230, 80), [
-            (mitte_x - 10, mitte_y - 18),
-            (mitte_x + 14, mitte_y - 10),
-            (mitte_x - 10, mitte_y - 2)
+            (mitte_x - 6, mitte_y - 12),
+            (mitte_x + 10, mitte_y - 7),
+            (mitte_x - 6, mitte_y - 2)
         ])
 
         # Agent als Roboter
         center = ((self._agent_location + 0.5) * pix_square_size).astype(int)
         x, y = center
 
+        # Roboter insgesamt 3 Pixel nach unten verschieben
+        y += 3
+
         # Roboterkopf
         pygame.draw.rect(
             canvas, (80, 190, 255),
-            pygame.Rect(x - 19, y - 16, 38, 34),
-            border_radius=8
+            pygame.Rect(x - 15, y - 12, 30, 26),
+            border_radius=6
         )
 
         # Dunkles Visier
         pygame.draw.rect(
             canvas, (30, 45, 65),
-            pygame.Rect(x - 15, y - 10, 30, 19),
-            border_radius=5
+            pygame.Rect(x - 12, y - 8, 24, 15),
+            border_radius=4
         )
 
         # Leuchtende Augen
-        pygame.draw.circle(canvas, (0, 255, 255), (x - 7, y - 1), 4)
-        pygame.draw.circle(canvas, (0, 255, 255), (x + 7, y - 1), 4)
+        pygame.draw.circle(canvas, (0, 255, 255), (x - 6, y - 1), 3)
+        pygame.draw.circle(canvas, (0, 255, 255), (x + 6, y - 1), 3)
 
         # Mund
         pygame.draw.line(
             canvas, (30, 45, 65),
-            (x - 6, y + 13), (x + 6, y + 13), 2
+            (x - 5, y + 10), (x + 5, y + 10), 2
         )
 
         # Antenne
         pygame.draw.line(
             canvas, (180, 220, 240),
-            (x, y - 16), (x, y - 23), 2
+            (x, y - 12), (x, y - 18), 2
         )
-        pygame.draw.circle(canvas, (255, 210, 60), (x, y - 23), 3)
+        pygame.draw.circle(canvas, (255, 210, 60), (x, y - 18), 3)
 
         # Finally, add some gridlines
         for x in range(self.size + 1):
