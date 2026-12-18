@@ -15,10 +15,10 @@ class Actions(Enum):
 class GridWorldEnv(gym.Env):
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 4}
 
-    def __init__(self, render_mode=None, size=9,reward_mode="sparse"):
-        self.size = 9  # The size of the square grid
-        self.window_size = 512  # The size of the PyGame window
-        self.max_steps = 200
+    def __init__(self, render_mode=None,reward_mode="sparse"):
+        self.size = 15  # The size of the square grid
+        self.window_size = 660  # The size of the PyGame window
+        self.max_steps = 300
 
         # Select the reward function
         if reward_mode not in ("sparse", "pbrs"):
@@ -28,30 +28,55 @@ class GridWorldEnv(gym.Env):
         self.gamma = 0.99
         
         # Fixes Positions of the Target, the door and the Switch.
-        self._target_location = np.array([7, 2])
-        self._switch_location = np.array([1, 0])
-        self._door_location = np.array([4, 4])
+        self._target_location = np.array([12, 4])
+        self._switch_location = np.array([3, 0])
+        self._door_location = np.array([7, 7])
 
         # Wall positions
         self._wall_locations = [
-            # Central wall
-            (4, 0), (4, 1), (4, 2), (4, 3),
-            (4, 5), (4, 6), (4, 7), (4, 8),
+            # Zentrale Wand mit Türöffnung bei (7, 7)
+            *[(7, y) for y in range(15) if y != 7],
 
-            # Obstacles on the left
-            (2, 0), (2, 1), (2, 3),
-            (1, 4), (3, 5), (2, 6), (1, 7),
+            # Hindernisse links oben
+            (2, 0), (4, 0),
+            (2, 1), (4, 1),
+            (1, 2), (2, 2), (4, 2),
 
-            # Obstacles on the right
-            (6, 1), (6, 2), (6, 3), (7, 3),
-            (7, 5), (6, 6), (8, 7),
+            # Hindernisse links mittig
+            (1, 4), (2, 4), (3, 4), (4, 4),
+            (4, 5),
+            (2, 6), (3, 6), (4, 6),
+            (2, 7),
+            (2, 8), (3, 8), (4, 8),
+            (4, 9),
+
+            # Hindernisse links unten
+            (4, 11), (5, 11), (6, 11),
+            (2, 12), (3, 12), (4, 12),
+
+            # Hindernisse rechts oben
+            (13, 1),
+            (11, 2), (12, 2), (13, 2),
+            (11, 3), (11, 4),
+            (11, 5), (12, 5), (13, 5),
+
+            # Hindernisse rechts mittig
+            (10, 7), (11, 7), (12, 7), (13, 7),
+            (10, 8), (13, 8),
+            (10, 9),
+
+            # Hindernisse rechts unten
+            (10, 10),
+            (10, 11), (11, 11), (12, 11), (13, 11),
+            (13, 12),
+            (11, 13), (12, 13), (13, 13),
         ]
 
         # Observations are dictionaries with the agent's and the target's location.
         # Each location is encoded as an element of {0, ..., `size`}^2,
         # i.e. MultiDiscrete([size, size]).
         self.observation_space = spaces.MultiDiscrete(
-            [9, 9, 2, self.max_steps + 1]
+            [15, 15, 2, self.max_steps + 1]
         )
 
         # We have 4 actions, corresponding to "right", "up", "left", "down", "right"
@@ -103,7 +128,7 @@ class GridWorldEnv(gym.Env):
         super().reset(seed=seed)
 
         # Agent starts at the bottom-left corner
-        self._agent_location = np.array([0, 8])
+        self._agent_location = np.array([0, 14])
 
         # Switch is initially not activated
         self._switch_activated = False
