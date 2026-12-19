@@ -15,7 +15,7 @@ from gymnasium_env.envs.grid_world import GridWorldEnv
 
 
 # Vorläufige Einstellungen für die Bachelorarbeit
-SEEDS = [10, 15, 23, 35, 42, 135, 143, 256, 512, 1024]
+SEEDS = [10, 15, 23, 48, 53, 75, 97, 135, 179, 256]
 MODES = ["sparse", "pbrs"]
 
 TOTAL_STEPS = 500_000
