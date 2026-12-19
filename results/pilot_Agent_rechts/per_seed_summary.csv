@@ -1,0 +1,3 @@
+mode,seed,episodes,success_rate_last_n,mean_steps_successful,successful_episodes_last_n
+sparse,135,1245,0.94,65.27659574468085,94
+pbrs,135,3066,1.0,34.07,100

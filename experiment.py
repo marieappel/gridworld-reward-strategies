@@ -40,7 +40,7 @@ def train(mode, seed, steps, output):
     env = Monitor(
         env,
         filename=str(folder / "training"),
-        info_keywords=("is_success",),
+        info_keywords=("is_success", "switch_activated"),
     )
 
     env.reset(seed=seed)
@@ -140,7 +140,6 @@ def main():
             train(mode, seed, args.steps, output)
 
     print("\nAlle Trainingsläufe abgeschlossen.")
-
 
 if __name__ == "__main__":
     main()
