@@ -15,7 +15,7 @@ from gymnasium_env.envs.grid_world import GridWorldEnv
 
 
 # Vorläufige Einstellungen für die Bachelorarbeit
-SEEDS = [42, 135, 566, 863, 3045]
+SEEDS = [10, 15, 23, 35, 42, 135, 143, 256, 512, 1024]
 MODES = ["sparse", "pbrs"]
 
 TOTAL_STEPS = 500_000
@@ -42,6 +42,7 @@ def train(mode, seed, steps, output):
         filename=str(folder / "training"),
         info_keywords=("is_success", "switch_activated"),
     )
+
 
     env.reset(seed=seed)
 

@@ -31,18 +31,17 @@ class GridWorldEnv(gym.Env):
         self._target_location = np.array([9, 3])
         self._switch_location = np.array([2, 9])
         self._door_location = np.array([5, 5])
+        self._door_locations =  [(5, 4), (5, 5), (5, 6)]  # Für die Logik
 
         self._wall_locations = [
             # Zentrale Trennwand mit Tür bei (5, 5)
-            *[(5, y) for y in range(self.size) if y != 5],
+            *[(5, y) for y in range(self.size) if y not in (4, 5, 6)],
 
             # Hindernisse oben links
             (0, 2), (1, 2), (2, 2),
-            (2, 3),
 
             # Hindernisse unten links
             (3, 10), (3, 9), (3, 8),
-            (2, 8),
 
             # Hindernisse oben rechts
             (7, 1), (8, 1),
@@ -154,7 +153,7 @@ class GridWorldEnv(gym.Env):
 
             # Check whether the door is closed
             is_closed_door = (
-                np.array_equal(new_location, self._door_location)
+                tuple(new_location) in self._door_locations
                 and not self._switch_activated
             )
 
@@ -405,3 +404,5 @@ class GridWorldEnv(gym.Env):
         if self.window is not None:
             pygame.display.quit()
             pygame.quit()
+
+
