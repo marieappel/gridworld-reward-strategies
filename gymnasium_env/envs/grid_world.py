@@ -18,7 +18,7 @@ class GridWorldEnv(gym.Env):
     def __init__(self, render_mode=None,reward_mode="sparse"):
         self.size = 11  # The size of the square grid
         self.window_size = 700  # The size of the PyGame window
-        self.max_steps = 200
+        self.max_steps = 250
 
         # Select the reward function
         if reward_mode not in ("sparse", "pbrs"):
@@ -29,27 +29,29 @@ class GridWorldEnv(gym.Env):
         
         # Fixes Positions of the Target, the door and the Switch.
         self._target_location = np.array([9, 3])
-        self._switch_location = np.array([1, 9])
+        self._switch_location = np.array([2, 9])
         self._door_location = np.array([5, 5])
 
         self._wall_locations = [
             # Zentrale Trennwand mit Tür bei (5, 5)
             *[(5, y) for y in range(self.size) if y != 5],
 
-            # Hindernisse links oben (4 Wände)
-            (0, 3), (1, 3), (2, 3),
-            (2, 4),
+            # Hindernisse oben links
+            (0, 2), (1, 2), (2, 2),
+            (2, 3),
 
-            # Hindernisse links unten (bis zum Boden)
-            (2, 7), (2, 8), (2, 9), (2, 10),
+            # Hindernisse unten links
+            (3, 10), (3, 9), (3, 8),
+            (2, 8),
 
-            # Hindernisse rechts oben
-            (8, 1), (8, 2), (8, 3), (8, 4),
-            (9, 4),
+            # Hindernisse oben rechts
+            (7, 1), (8, 1),
+            (8, 2), (8, 3),
+            (8, 4), (9, 4),
 
-            # Hindernisse rechts unten
-            (8, 7), (9, 7), (10, 7),
-            (8, 8), (8, 9),
+            # Hindernisse unten rechts
+            (8, 8), (9, 8), (10, 8),
+            (8, 9),
         ]
 
         # Observations are dictionaries with the agent's and the target's location.
