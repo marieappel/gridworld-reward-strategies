@@ -6,6 +6,7 @@ import numpy as np
 
 
 class Actions(Enum):
+    """Discrete actions the agent can take to solve the Navigation task."""
     right = 0
     up = 1
     left = 2
@@ -13,63 +14,77 @@ class Actions(Enum):
 
 
 class GridWorldEnv(gym.Env):
+    """
+    11x11 grid world:
+
+    The grid is divided by a central wall. The only passage is a door,
+    which is closed at the start of each episode. The agent must first
+    reach the switch to open the door and can then pass through it
+    to reach the target.
+
+    Two reward modes are supported:
+        - "sparse": +1 only when the target is reached, 0 otherwise.
+        - "pbrs":   sparse reward plus potential-based reward shaping
+                    (Ng et al., 1999) that rewards activating the switch.
+    """
+
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": 4}
 
     def __init__(self, render_mode=None,reward_mode="sparse"):
-        self.size = 11  # The size of the square grid
-        self.window_size = 700  # The size of the PyGame window
-        self.max_steps = 250
+        self.size = 11          # Width and height of the square grid (cells)
+        self.window_size = 700  # Width and height of the PyGame window (pixels)
+        self.max_steps = 250    # Maximum number of steps per episode
 
-        # Select the reward function
+        # Validate and store the selected reward function
         if reward_mode not in ("sparse", "pbrs"):
             raise ValueError("reward_mode must be 'sparse' or 'pbrs'")
 
         self.reward_mode = reward_mode
-        self.gamma = 0.99
-        
-        # Fixes Positions of the Target, the door and the Switch.
+        self.gamma = 0.99  # Discount factor used for the shaping term.
+
+        # Fixed positions of the target, the switch and the door
         self._target_location = np.array([9, 3])
         self._switch_location = np.array([2, 9])
-        self._door_location = np.array([5, 5])
-        self._door_locations =  [(5, 4), (5, 5), (5, 6)]  # Für die Logik
+        self._door_locations =  [(5, 4), (5, 5), (5, 6)]  # Door cells: blocked while the door is closed
 
+        # Wall cells the agent cannot enter
         self._wall_locations = [
-            # Zentrale Trennwand mit Tür bei (5, 5)
+            # Central dividing wall with gap at y = 4, 5, 6 for the door
             *[(5, y) for y in range(self.size) if y not in (4, 5, 6)],
 
-            # Hindernisse oben links
+            # Obstacles top left
             (0, 2), (1, 2), (2, 2),
 
-            # Hindernisse unten links
+            # Obstacles bottom left
             (3, 10), (3, 9), (3, 8),
 
-            # Hindernisse oben rechts
+            # Obstacles top right
             (7, 1), (8, 1),
             (8, 2), (8, 3),
             (8, 4), (9, 4),
 
-            # Hindernisse unten rechts
+            # Obstacles bottom right
             (8, 8), (9, 8), (10, 8),
             (8, 9),
         ]
 
-        # Observations are dictionaries with the agent's and the target's location.
-        # Each location is encoded as an element of {0, ..., `size`}^2,
-        # i.e. MultiDiscrete([size, size]).
+        # Observation: [agent_x, agent_y, switch_activated, remaining_steps]
+        #   agent_x, agent_y   ∈ {0, ..., size - 1}
+        #   switch_activated   ∈ {0, 1}
+        #   remaining_steps    ∈ {0, ..., max_steps}
         self.observation_space = spaces.MultiDiscrete(
             [self.size, self.size, 2, self.max_steps + 1]
         )
 
-        # We have 4 actions, corresponding to "right", "up", "left", "down", "right"
+        # 4 discrete actions: right, up, left, down
         self.action_space = spaces.Discrete(4)
 
         """
-        The following dictionary maps abstract actions from `self.action_space` to 
-        the direction we will walk in if that action is taken.
-        i.e. 0 corresponds to "right", 1 to "up" etc.
+        Maps the abstract actions from self.action_space to the direction.
+        x increases to the right, y increases downwards
         """
         self._action_to_direction = {
-            Actions.right.value: np.array([1, 0]),
+            Actions.right.value: np.array([1, 0]), 
             Actions.up.value: np.array([0, -1]),
             Actions.left.value: np.array([-1, 0]),
             Actions.down.value: np.array([0, 1]),
@@ -79,16 +94,15 @@ class GridWorldEnv(gym.Env):
         self.render_mode = render_mode
 
         """
-        If human-rendering is used, `self.window` will be a reference
-        to the window that we draw to. `self.clock` will be a clock that is used
-        to ensure that the environment is rendered at the correct framerate in
-        human-mode. They will remain `None` until human-mode is used for the
-        first time.
+        If human rendering is used, self.window is a reference to the window
+        we draw to and self.clock keeps the rendering at the correct frame rate.
+        Both stay None until human mode is used for the first time.
         """
         self.window = None
         self.clock = None
 
     def _get_obs(self):
+        """Return the current observation as an integer vector."""
         return np.array([
             self._agent_location[0],
             self._agent_location[1],
@@ -97,24 +111,33 @@ class GridWorldEnv(gym.Env):
         ], dtype=np.int64)
 
     def _get_info(self):
+        """Return additional information, which is further populated within the step method"""
         return {}
 
     def _potential(self, switch_activated, episode_ended):
+        """
+        Potential function Φ(s) for potential-based reward shaping.
+
+        Returns 0.5 once the switch has been activated, 0 otherwise.
+        For terminal states the potential is set to 0 so that the
+        shaping does not change the optimal policy.
+        """
         if switch_activated and not episode_ended:
             return 0.5
         return 0.0
 
     def reset(self, seed=None, options=None):
-        # We need the following line to seed self.np_random
+        """Reset the environment to the initial state of a new episode."""
+        # Seed self.np_random (required by Gymnasium)
         super().reset(seed=seed)
 
-        # Agent starts at the bottom-left corner
+        # Agent always starts at the same fixed position: bottom left area
         self._agent_location = np.array([4, 10])
 
-        # Switch is initially not activated
+        # Switch is not activated at the start, so the door is closed
         self._switch_activated = False
 
-        #sorgt dafür, dass der Agent zu Beginn jeder neuen Episode wieder die volle Anzahl an Schritten zur Verfügung hat.
+        # Give the agent the full step budget for the new episode
         self._remaining_steps = self.max_steps
 
         observation = self._get_obs()
@@ -126,20 +149,23 @@ class GridWorldEnv(gym.Env):
         return observation, info
 
     def step(self, action):
-        # Calculate the old potential only for PBRS
+        """
+        Execute one action and return => observation, reward, terminated, truncated, info
+        """
+        # Store the potential of the current state: only needed for Pbrs
         if self.reward_mode == "pbrs":
             old_potential = self._potential(
                 self._switch_activated,
                 False
             )
 
-        # Determine the direction of the selected action
+        # Translate the action into a movement direction
         direction = self._action_to_direction[action]
 
-        # Calculate the proposed new position
+        # Compute the proposed new position
         new_location = self._agent_location + direction
 
-        # Check whether the new position is inside the grid
+        # Check whether the new position lies inside the grid
         inside_grid = (
             0 <= new_location[0] < self.size
             and 0 <= new_location[1] < self.size
@@ -151,38 +177,38 @@ class GridWorldEnv(gym.Env):
             # Check whether the new position is a wall
             is_wall = position in self._wall_locations
 
-            # Check whether the door is closed
+            # Check whether the new position is part of the door while it is closed
             is_closed_door = (
                 tuple(new_location) in self._door_locations
                 and not self._switch_activated
             )
 
-            # Move only if the position is accessible
+            # Move only if the cell is accessible, otherwise the agent stays in place
             if not is_wall and not is_closed_door:
                 self._agent_location = new_location
 
-        # Activate the switch when the agent reaches it
+        # Activate the switch and thereby open the door, when the agent stands on it
         if np.array_equal(self._agent_location, self._switch_location):
             self._switch_activated = True
 
-        # Reduce the remaining number of steps
+        # Reduce the step budget by one, since the agent has taken an action
         self._remaining_steps -= 1
 
-        # Check whether the goal has been reached
+        # Check whether the target has been reached
         goal_reached = np.array_equal(
             self._agent_location, self._target_location
         )
 
-        # End the episode if the goal is reached or the 200 steps are used up
+        # End the episode if the target is reached or the step budget is used up
         terminated = goal_reached or self._remaining_steps == 0
 
-        # No external time limit is used
+        # No external time limit is used: the step limit is handled via terminated
         truncated = False
 
-        # Original Sparse reward: +1 only for reaching the goal
+        # Sparse base reward: +1 only for reaching the target
         reward = 1 if goal_reached else 0
 
-        # Add potential-based reward shaping
+        # Add potential-based shaping: F = γ·Φ(s') − Φ(s)
         if self.reward_mode == "pbrs":
             new_potential = self._potential(
                 self._switch_activated,
@@ -195,25 +221,28 @@ class GridWorldEnv(gym.Env):
 
             reward += shaping_reward
 
-        # Get the new observation and additional information
+        # Build the new observation and info dictionary
         observation = self._get_obs()
         info = self._get_info()
 
-        # Record whether the agent reached the goal
+        # Additional information for evaluation and logging purposes
         info["is_success"] = bool(goal_reached)
         info["switch_activated"] = bool(self._switch_activated)
 
-        # Render the environment if requested
+        # Render the new state if human mode is active
         if self.render_mode == "human":
             self._render_frame()
 
         return observation, reward, terminated, truncated, info 
 
     def render(self):
+        """Return an RGB image of the current state when using "rgb_array" mode."""
         if self.render_mode == "rgb_array":
             return self._render_frame()
 
     def _render_frame(self):
+        """Draw the current state of the environment with PyGame."""
+        # create the window and clock on first use in human mode
         if self.window is None and self.render_mode == "human":
             pygame.init()
             pygame.display.init()
@@ -222,12 +251,12 @@ class GridWorldEnv(gym.Env):
             self.clock = pygame.time.Clock()
 
         canvas = pygame.Surface((self.window_size, self.window_size))
-        canvas.fill((45, 45, 50))  # Fill the canvas with a dark background color
+        canvas.fill((45, 45, 50))  # Dark background color for the grid
         pix_square_size = (
             self.window_size / self.size
-        )  # The size of a single grid square in pixels
+        )  # Size of a single grid cell in pixels
 
-        # Draw the walls
+        # representation of the walls
         for wall in self._wall_locations:
             pygame.draw.rect(
                 canvas,
@@ -239,137 +268,139 @@ class GridWorldEnv(gym.Env):
             )
 
 
-        # Draw switch
+        # Switch
         x, y = (self._switch_location * pix_square_size).astype(int)
         s = int(pix_square_size)
 
-        # Dunkles Bedienfeld
+        # Dark control panel
         pygame.draw.rect(canvas, (50, 60, 75),
                         (x + 6, y + 6, s - 12, s - 12),
                         border_radius=8)
 
-        # Metallischer Rahmen
+        # Metallic frame
         pygame.draw.rect(canvas, (160, 175, 190),
                         (x + 6, y + 6, s - 12, s - 12),
                         width=3, border_radius=8)
 
-        # Schalterknopf
+        # Switch button: green when activated, yellow otherwise
         farbe = (0, 230, 120) if self._switch_activated else (255, 200, 0)
 
         pygame.draw.circle(canvas, farbe,
                         (x + s // 2, y + s // 2), int(s * 0.22))
 
-        # Draw door
-        x, y = (self._door_location * pix_square_size).astype(int)
+        # 3 Doors: drawn on every cell in self._door_locations
         s = int(pix_square_size)
 
-        # Silberner Türrahmen
-        pygame.draw.rect(canvas, (160, 175, 190),
-                        (x + 3, y + 3, s - 6, s - 6),
-                        border_radius=5)
+        for door in self._door_locations:
+            x, y = (np.array(door) * pix_square_size).astype(int)
 
-        if not self._switch_activated:
-            # Geschlossene braune Tür
-            pygame.draw.rect(canvas, (120, 70, 40),
-                            (x + 8, y + 8, s - 16, s - 16))
+            # Silver door frame
+            pygame.draw.rect(canvas, (160, 175, 190),
+                            (x + 3, y + 3, s - 6, s - 6),
+                            border_radius=5)
 
-            # Türspalt in der Mitte
-            pygame.draw.line(canvas, (180, 140, 110),
-                            (x + s // 2, y + 8),
-                            (x + s // 2, y + s - 8), 2)
+            if not self._switch_activated:
+                # Closed brown door
+                pygame.draw.rect(canvas, (120, 70, 40),
+                                (x + 8, y + 8, s - 16, s - 16))
 
-            # Zwei horizontale Türgriffe
-            pygame.draw.line(canvas, (180, 140, 110),
-                            (x + 12, y + s // 2),
-                            (x + 22, y + s // 2), 3)
+                # Gap between the two door leaves
+                pygame.draw.line(canvas, (180, 140, 110),
+                                (x + s // 2, y + 8),
+                                (x + s // 2, y + s - 8), 2)
 
-            pygame.draw.line(canvas, (180, 140, 110),
-                            (x + s - 22, y + s // 2),
-                            (x + s - 12, y + s // 2), 3)
+                # Two horizontal door handles
+                pygame.draw.line(canvas, (180, 140, 110),
+                                (x + 12, y + s // 2),
+                                (x + 22, y + s // 2), 3)
 
-        else:
-            # Offene Tür: dunkler Durchgang
-            pygame.draw.rect(canvas, (45, 45, 50),
-                            (x + 8, y + 8, s - 16, s - 16))
+                pygame.draw.line(canvas, (180, 140, 110),
+                                (x + s - 22, y + s // 2),
+                                (x + s - 12, y + s // 2), 3)
 
-            # Geöffnete Türflügel an den Seiten
-            pygame.draw.rect(canvas, (120, 70, 40),
-                            (x + 8, y + 8, 4, s - 16))
+            else:
+                # Open door: dark passage
+                pygame.draw.rect(canvas, (45, 45, 50),
+                                (x + 8, y + 8, s - 16, s - 16))
 
-            pygame.draw.rect(canvas, (120, 70, 40),
-                            (x + s - 12, y + 8, 4, s - 16))
+                # Opened door leaves on both sides
+                pygame.draw.rect(canvas, (120, 70, 40),
+                                (x + 8, y + 8, 4, s - 16))
 
-        # First we draw the target
-        # Zielposition
+                pygame.draw.rect(canvas, (120, 70, 40),
+                                (x + s - 12, y + 8, 4, s - 16))
+
+        # Target
         x, y = (self._target_location * pix_square_size).astype(int)
         s = int(pix_square_size)
 
-        # Dunkle Zielplattform
+        # Dark target platform
         pygame.draw.rect(canvas, (30, 100, 70),
                         (x + 5, y + 5, s - 10, s - 10),
                         border_radius=8)
 
-        # Leuchtender grüner Rahmen
+        # Glowing green border
         pygame.draw.rect(canvas, (0, 255, 140),
                         (x + 5, y + 5, s - 10, s - 10),
                         width=3, border_radius=8)
 
-        # Zielflagge
+        # Goal flag: centered in the cell
         mitte_x = x + s // 2
         mitte_y = y + s // 2
 
-        # Fahnenmast
+        # Flagpole
         pygame.draw.line(canvas, (255, 230, 80),
                         (mitte_x - 6, mitte_y - 12),
                         (mitte_x - 6, mitte_y + 12), 2)
 
-        # Fahne
+        # Flag
         pygame.draw.polygon(canvas, (255, 230, 80), [
             (mitte_x - 6, mitte_y - 12),
             (mitte_x + 10, mitte_y - 7),
             (mitte_x - 6, mitte_y - 2)
         ])
 
-        # Agent als Roboter
+        # Agent is drawn as a robot
         center = ((self._agent_location + 0.5) * pix_square_size).astype(int)
         x, y = center
 
-        # Roboter insgesamt 3 Pixel nach unten verschieben
+        # Shift the robot down by 3 pixels so it stays inside its cell
         y += 3
 
-        # Roboterkopf
+        # Robot head
         pygame.draw.rect(
             canvas, (80, 190, 255),
             pygame.Rect(x - 15, y - 12, 30, 26),
             border_radius=6
         )
 
-        # Dunkles Visier
+        # Dark visor
         pygame.draw.rect(
             canvas, (30, 45, 65),
             pygame.Rect(x - 12, y - 8, 24, 15),
             border_radius=4
         )
 
-        # Leuchtende Augen
+        # Glowing eyes
         pygame.draw.circle(canvas, (0, 255, 255), (x - 6, y - 1), 3)
         pygame.draw.circle(canvas, (0, 255, 255), (x + 6, y - 1), 3)
 
-        # Mund
+        # Mouth
         pygame.draw.line(
             canvas, (30, 45, 65),
             (x - 5, y + 10), (x + 5, y + 10), 2
         )
 
-        # Antenne
+        # Antenna with a yellow tip
         pygame.draw.line(
             canvas, (180, 220, 240),
             (x, y - 12), (x, y - 18), 2
         )
         pygame.draw.circle(canvas, (255, 210, 60), (x, y - 18), 3)
 
-        # Finally, add some gridlines
+        # Gridlines
         for x in range(self.size + 1):
+            # Horizontal line
             pygame.draw.line(
                 canvas,
                 0,
@@ -377,6 +408,7 @@ class GridWorldEnv(gym.Env):
                 (self.window_size, pix_square_size * x),
                 width=3,
             )
+            # Vertical line
             pygame.draw.line(
                 canvas,
                 0,
@@ -386,21 +418,21 @@ class GridWorldEnv(gym.Env):
             )
 
         if self.render_mode == "human":
-            # The following line copies our drawings from `canvas` to the visible window
+            # Copy the drawing from the canvas to the visible window
             self.window.blit(canvas, canvas.get_rect())
             pygame.event.pump()
             pygame.display.update()
 
-            # We need to ensure that human-rendering occurs at the predefined framerate.
-            # The following line will automatically add a delay to
-            # keep the framerate stable.
+            # Add a delay to keep the frame rate stable at render_fps
             self.clock.tick(self.metadata["render_fps"])
         else:  # rgb_array
+            # PyGame uses (width, height, channels); convert to (height, width, channels)
             return np.transpose(
                 np.array(pygame.surfarray.pixels3d(canvas)), axes=(1, 0, 2)
             )
 
     def close(self):
+        """Close the PyGame window and release its resources."""
         if self.window is not None:
             pygame.display.quit()
             pygame.quit()
