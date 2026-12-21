@@ -30,7 +30,7 @@ from gymnasium_env.envs.grid_world import GridWorldEnv
 
 
 # Experiment settings
-SEEDS = [10, 15, 23, 48, 53, 75, 97, 135, 179, 256]  # Random seeds (one training run per seed and mode)
+SEEDS = [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009]  # Random seeds (one training run per seed and mode)
 MODES = ["sparse", "pbrs"]                           # Reward modes to compare
 
 TOTAL_STEPS = 500_000  # Number of environment steps per training run
