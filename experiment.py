@@ -145,7 +145,7 @@ def main():
     seeds = SEEDS if args.seed is None else [args.seed]
 
     # Check all output folders before training starts, so that the script
-    # does not stop halfway through because of an existing folder
+    # does not  stop halfway through because of an existing folder
     for mode in modes:
         for seed in seeds:
             folder = output / mode / f"seed_{seed}"

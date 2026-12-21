@@ -1,3 +1,28 @@
+"""
+Evaluation script for the bachelor thesis experiments.
+
+Reads the Monitor logs written by experiment.py and computes, for every
+training run (reward mode x seed):
+    - the success rate over the last N completed episodes (in %),
+    - the mean episode length of the successful episodes among them.
+
+The per-run values are then summarised per reward mode by mean, standard
+deviation and a 95 % bootstrap confidence interval for the mean
+(percentile method, as recommended by Agarwal et al., 2021).
+
+Additionally, learning curves are created: at fixed checkpoints every
+EVAL_INTERVAL interaction steps, the success rate over the last N episodes
+completed up to that checkpoint is computed for every run and averaged per
+reward mode. The curves start at the first checkpoint at which all runs
+have completed at least N episodes.
+
+Output files (written to the input folder):
+    per_seed_summary.csv     results of every single training run
+    group_summary.csv        mean, SD and bootstrap CI per reward mode
+    learning_curves.csv      success rate of every run at every checkpoint
+    learning_curves.png      averaged learning curves of both reward modes
+"""
+
 import argparse
 import json
 from pathlib import Path
@@ -5,111 +30,199 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.stats import t
+from scipy.stats import bootstrap
+
+
+# Evaluation settings
+EVAL_INTERVAL = 5_000    # Distance between two learning-curve checkpoints (in interaction steps)
+N_BOOTSTRAP = 10_000     # Number of bootstrap resamples
+CONFIDENCE = 0.95        # Confidence level of the intervals
+BOOTSTRAP_SEED = 0       # Fixed seed so that the bootstrap intervals are reproducible
+
+LABELS = {"sparse": "Sparse", "pbrs": "PBRS"}
+COLORS = {"sparse": "tab:blue", "pbrs": "tab:orange"}
+
+
+def load_run(path):
+    """
+    Load the Monitor log of one training run.
+
+    The Monitor only writes completed episodes, so an episode that was still
+    running when training stopped is automatically not included.
+    """
+    df = pd.read_csv(path, comment="#")
+
+    # Convert the logged success flag to True/False
+    df["is_success"] = (
+        df["is_success"].astype(str).str.strip().str.lower() == "true"
+    )
+
+    # Interaction step at which each episode ended (episodes run back to back)
+    df["end_step"] = df["l"].cumsum()
+
+    return df
+
+
+def bootstrap_ci(values):
+    """
+    95 % bootstrap confidence interval (percentile method) for the mean.
+
+    Returns (nan, nan) if fewer than two values are available.
+    """
+    values = np.asarray(values, dtype=float)
+    values = values[~np.isnan(values)]
+
+    if len(values) < 2:
+        return np.nan, np.nan
+
+    result = bootstrap(
+        (values,),
+        np.mean,
+        n_resamples=N_BOOTSTRAP,
+        confidence_level=CONFIDENCE,
+        method="percentile",
+        rng=np.random.default_rng(BOOTSTRAP_SEED),
+    )
+    return result.confidence_interval.low, result.confidence_interval.high
+
+
+def learning_curve(df, n, checkpoints):
+    """
+    Success rate (in %) over the last n completed episodes at every checkpoint.
+
+    Only episodes that ended at or before the checkpoint are used. If fewer
+    than n episodes have been completed, the value is NaN.
+    """
+    end_steps = df["end_step"].to_numpy()
+    success = df["is_success"].to_numpy()
+
+    rates = []
+    for step in checkpoints:
+        # Number of episodes completed up to this checkpoint
+        k = np.searchsorted(end_steps, step, side="right")
+        if k < n:
+            rates.append(np.nan)
+        else:
+            rates.append(success[k - n:k].mean() * 100)
+
+    return np.array(rates)
+
+
+def summarise(results, metric):
+    """Mean, SD and bootstrap CI of one metric across the runs of each reward mode."""
+    rows = []
+    for mode, group in results.groupby("mode", sort=False):
+        values = group[metric].dropna()
+        low, high = bootstrap_ci(values)
+
+        rows.append({
+            "mode": mode,
+            "metric": metric,
+            "n_runs": len(values),                         # runs included in the statistics
+            "n_runs_excluded": len(group) - len(values),   # runs without a value (no successful episode)
+            "mean": values.mean(),
+            "sd": values.std(),                            # sample standard deviation (ddof = 1)
+            "ci95_lower": low,
+            "ci95_upper": high,
+        })
+    return rows
+
 
 def analyze(folder):
-    # Einstellungen des Experiments laden
+    # Load the experiment settings
     config = json.loads((folder / "config.json").read_text(encoding="utf-8"))
     n = config["last_n"]
-    window = config["learning_curve_window"]
+    total_steps = config["total_timesteps_requested"]
+
+    # Learning-curve checkpoints: every EVAL_INTERVAL steps up to the training length
+    checkpoints = np.arange(EVAL_INTERVAL, total_steps + 1, EVAL_INTERVAL)
 
     results = []
+    curves = []
 
-    # Lernkurven vorbereiten
-    plt.figure(figsize=(10, 6))
-
-    colors = {
-        "sparse": "tab:blue",
-        "pbrs": "tab:orange",
-    }
-
-    # Alle Trainingsläufe auswerten
+    # Evaluate every training run
     for mode in config["modes"]:
-        for i, seed in enumerate(config["seeds"]):
+        for seed in config["seeds"]:
             path = folder / mode / f"seed_{seed}" / "training.monitor.csv"
-
-            # Monitor-Datei einlesen
-            df = pd.read_csv(path, comment="#")
+            df = load_run(path)
 
             if len(df) < n:
                 raise ValueError(f"{path}: Weniger als {n} Episoden vorhanden.")
 
-            # Erfolgswerte in True/False umwandeln
-            df["is_success"] = (
-                df["is_success"].astype(str).str.strip().str.lower() == "true"
-            )
-
-            # Letzte N Trainingsepisoden
+            # Last N completed episodes of this run
             last = df.tail(n)
             successful = last[last["is_success"]]
 
-            # Kennzahlen für diesen Seed speichern
             results.append({
                 "mode": mode,
                 "seed": seed,
                 "episodes": len(df),
-                "success_rate_last_n": last["is_success"].mean(),
-                "mean_steps_successful": successful["l"].mean(),
+                "success_rate_last_n_pct": last["is_success"].mean() * 100,
                 "successful_episodes_last_n": len(successful),
+                # NaN if the run has no successful episode among the last N
+                "mean_steps_successful": successful["l"].mean(),
             })
 
-            # Lernkurve: gleitende Erfolgsquote über Trainingsschritte
-            steps = df["l"].cumsum()
-            rates = df["is_success"].rolling(window, min_periods=1).mean()
+            rates = learning_curve(df, n, checkpoints)
+            curves.append(pd.DataFrame({
+                "step": checkpoints,
+                "mode": mode,
+                "seed": seed,
+                "success_rate_pct": rates,
+            }))
 
-            plt.plot(
-                steps,
-                rates,
-                color=colors[mode],
-                alpha=0.35,
-                label=mode if i == 0 else None,
-            )
-
-    # Einzelergebnisse speichern
+    # Per-run results
     results = pd.DataFrame(results)
     results.to_csv(folder / "per_seed_summary.csv", index=False)
 
-    # Statistik über die unabhängigen Seeds
-    summary = (
-        results.melt(
-            id_vars=["mode", "seed"],
-            value_vars=["success_rate_last_n", "mean_steps_successful"],
-            var_name="metric",
-            value_name="value",
-        )
-        .groupby(["mode", "metric"])["value"]
-        .agg(n_seeds="count", mean="mean", sd="std")
-        .reset_index()
+    # Group statistics per reward mode
+    summary = pd.DataFrame(
+        summarise(results, "success_rate_last_n_pct")
+        + summarise(results, "mean_steps_successful")
     )
-
-    # 95-%-Konfidenzintervalle mit der t-Verteilung
-    margin = (
-        t.ppf(0.975, summary["n_seeds"] - 1)
-        * summary["sd"]
-        / np.sqrt(summary["n_seeds"])
-    )
-
-    summary["ci95_lower"] = summary["mean"] - margin
-    summary["ci95_upper"] = summary["mean"] + margin
-
-    # Gruppenergebnisse speichern
     summary.to_csv(folder / "group_summary.csv", index=False)
 
-    # Lernkurven beschriften und speichern
-    plt.xlabel("Trainingsschritte")
-    plt.ylabel("Gleitende Erfolgsquote")
-    plt.title(f"Erfolgsquote während des Trainings (Fenster: {window} Episoden)")
-    plt.ylim(0, 1)
+    # Learning curves: start at the first checkpoint at which every run
+    # (of both reward modes) has completed at least N episodes
+    curves = pd.concat(curves, ignore_index=True)
+    complete = curves.groupby("step")["success_rate_pct"].apply(lambda r: r.notna().all())
+    first_step = complete[complete].index.min()
+    curves = curves[curves["step"] >= first_step]
+    curves.to_csv(folder / "learning_curves.csv", index=False)
+
+    # Average the runs of each reward mode at every checkpoint
+    mean_curves = (
+        curves.groupby(["mode", "step"])["success_rate_pct"].mean().reset_index()
+    )
+
+    plt.figure(figsize=(10, 6))
+    for mode in config["modes"]:
+        curve = mean_curves[mean_curves["mode"] == mode]
+        plt.plot(
+            curve["step"],
+            curve["success_rate_pct"],
+            color=COLORS.get(mode),
+            linewidth=2,
+            label=f"{LABELS.get(mode, mode)} (Mittelwert über {len(config['seeds'])} Läufe)",
+        )
+
+    plt.xlabel("Interaktionsschritte pro Trainingslauf")
+    plt.ylabel("Durchschnittliche Erfolgsquote (%)")
+    plt.title(
+        f"Lernkurven: Erfolgsquote der letzten {n} Episoden "
+        f"(Messintervall: {EVAL_INTERVAL:,} Schritte)".replace(",", ".")
+    )
+    plt.ylim(0, 100)
     plt.legend()
     plt.grid(alpha=0.3)
     plt.tight_layout()
-
     plt.savefig(folder / "learning_curves.png", dpi=200)
     plt.close()
 
     print("\nAuswertung abgeschlossen.")
     print(f"Ergebnisse gespeichert in: {folder.resolve()}")
-    print(summary)
+    print(f"Lernkurven beginnen bei Schritt {first_step}.")
+    print(summary.to_string(index=False))
 
 
 if __name__ == "__main__":

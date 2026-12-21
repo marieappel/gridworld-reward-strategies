@@ -1,0 +1,5 @@
+mode,metric,n_runs,n_runs_excluded,mean,sd,ci95_lower,ci95_upper
+sparse,success_rate_last_n_pct,10,0,50.0,52.49550245285569,20.1,79.9
+pbrs,success_rate_last_n_pct,10,0,100.0,0.0,100.0,100.0
+sparse,mean_steps_successful,6,4,39.08114478114478,33.93121643966311,23.38166666666667,67.17833333333333
+pbrs,mean_steps_successful,10,0,24.979,4.862464967026041,22.725,28.222075
