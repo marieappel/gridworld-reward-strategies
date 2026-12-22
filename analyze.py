@@ -1,5 +1,5 @@
 """
-Evaluation script for the bachelor thesis experiments.
+Evaluation script for the experiments.
 
 Reads the Monitor logs written by experiment.py and computes, for every
 training run (reward mode x seed):
@@ -8,7 +8,6 @@ training run (reward mode x seed):
 
 The per-run values are then summarised per reward mode by mean, standard
 deviation and a 95 % bootstrap confidence interval for the mean
-(percentile method, as recommended by Agarwal et al., 2021).
 
 Additionally, learning curves are created: at fixed checkpoints every
 EVAL_INTERVAL interaction steps, the success rate over the last N episodes
@@ -16,11 +15,6 @@ completed up to that checkpoint is computed for every run and averaged per
 reward mode. The curves start at the first checkpoint at which all runs
 have completed at least N episodes.
 
-Output files (written to the input folder):
-    per_seed_summary.csv     results of every single training run
-    group_summary.csv        mean, SD and bootstrap CI per reward mode
-    learning_curves.csv      success rate of every run at every checkpoint
-    learning_curves.png      averaged learning curves of both reward modes
 """
 
 import argparse

@@ -35,7 +35,6 @@ MODES = ["sparse", "pbrs"]                           # Reward modes to compare
 
 TOTAL_STEPS = 500_000  # Number of environment steps per training run
 LAST_N = 100           # Number of final episodes used for evaluation (stored in config.json and used in analyze.py)
-WINDOW = 100           # Moving-average window for the learning curves: used in analyze.py
 
 def train(mode, seed, steps, output):
     """
@@ -163,7 +162,6 @@ def main():
         "seeds": seeds,
         "total_timesteps_requested": args.steps,
         "last_n": LAST_N,
-        "learning_curve_window": WINDOW,
         "python": sys.version,
         "platform": platform.platform(),
         "gymnasium": gymnasium.__version__,
