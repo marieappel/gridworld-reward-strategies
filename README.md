@@ -1,33 +1,30 @@
-# Gymnasium Examples
-Some simple examples of Gymnasium environments and wrappers.
-For some explanations of these examples, see the [Gymnasium documentation](https://gymnasium.farama.org).
+# Simulationsumgebung: Sparse Reward vs. Potential-Based Reward Shaping
 
-### Environments
-This repository hosts the examples that are shown [on the environment creation documentation](https://gymnasium.farama.org/tutorials/gymnasium_basics/environment_creation/).
-- `GridWorldEnv`: Simplistic implementation of gridworld environment
+Quellcode und Ergebnisse zur Bachelorarbeit „Entwicklung und Evaluation einer spielbasierten
+Simulationsumgebung zur Untersuchung des Einflusses von Belohnungsstrategien auf das
+Lernverhalten von Deep-Reinforcement-Learning-Agenten“.
 
-### Wrappers
-This repository hosts the examples that are shown [on wrapper documentation](https://gymnasium.farama.org/api/wrappers/).
-- `ClipReward`: A `RewardWrapper` that clips immediate rewards to a valid range
-- `DiscreteActions`: An `ActionWrapper` that restricts the action space to a finite subset
-- `RelativePosition`: An `ObservationWrapper` that computes the relative position between an agent and a target
-- `ReacherRewardWrapper`: Allow us to weight the reward terms for the reacher environment
+Ein PPO-Agent (Stable-Baselines3) muss in einer 11×11-GridWorld zuerst einen Schalter
+aktivieren, der 3 Türen öffnet, und danach das Ziel erreichen. Verglichen werden eine
+sparse Belohnung und Potential-Based Reward Shaping (PBRS).
 
-### Contributing
-If you would like to contribute, follow these steps:
-- Fork this repository
-- Clone your fork
-- Set up pre-commit via `pre-commit install`
+## Installation (Python 3.13.9)
 
-PRs may require accompanying PRs in [the documentation repo](https://github.com/Farama-Foundation/Gymnasium/tree/main/docs).
-
-
-## Installation
-
-To install your new environment, run the following commands:
-
-```{shell}
-cd gymnasium_env
-pip install -e .
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
+## Ausführung (im Projektordner)
+
+```bash
+python3 test_funktionspruefung.py   # Funktionstests
+python3 experiment.py               # Training, Ergebnisse in results/main
+python3 analyze.py                  # Auswertung von results/main
+```
+
+## Ergebnisse
+
+- `results/main/`: Hauptexperiment (Seeds 1000–1009)
+- `results/vorversuche/`: Vorversuche, thematisch geordnet

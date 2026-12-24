@@ -1,6 +1,4 @@
 """Functional tests for GridWorldEnv (rules and reward functions).
-
-Run from the project root: python3 test_funktionspruefung.py
 """
 
 import numpy as np
@@ -12,10 +10,10 @@ RIGHT, UP, LEFT, DOWN = 0, 1, 2, 3
 
 # Fixed route from the start (4, 10) via the switch (2, 9) and the door (5, 6) to the target (9, 3)
 PATH = [
-    UP, UP, UP, LEFT, LEFT, DOWN, DOWN,             # start -> switch
-    UP, UP, RIGHT, RIGHT, UP,                       # switch -> in front of the door
-    RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT,       # through the door
-    UP, UP, UP, LEFT,                               # -> target
+    UP, UP, UP, LEFT, LEFT, DOWN, DOWN,             
+    UP, UP, RIGHT, RIGHT, UP,                      
+    RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT,       
+    UP, UP, UP, LEFT,                               
 ]
 
 

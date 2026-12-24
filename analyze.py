@@ -1,5 +1,5 @@
 """
-Evaluation script for the experiments.
+Evaluation script
 
 Reads the Monitor logs written by experiment.py and computes, for every
 training run (reward mode x seed):
@@ -9,11 +9,7 @@ training run (reward mode x seed):
 The per-run values are then summarised per reward mode by mean, standard
 deviation and a 95 % bootstrap confidence interval for the mean
 
-Additionally, learning curves are created: at fixed checkpoints every
-EVAL_INTERVAL interaction steps, the success rate over the last N episodes
-completed up to that checkpoint is computed for every run and averaged per
-reward mode. The curves start at the first checkpoint at which all runs
-have completed at least N episodes.
+Additionally, learning curves are created: at fixed checkpoints every EVAL_INTERVAL interaction steps.
 
 """
 
